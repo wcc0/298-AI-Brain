@@ -1,0 +1,53 @@
+# AI Workforce Assistant - Dependencies
+# Python 3.11+
+
+# Web Framework
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+python-multipart>=0.0.6
+
+# Async HTTP Client
+httpx>=0.26.0
+
+# Database
+asyncpg>=0.29.0
+psycopg2-binary>=2.9.9
+
+# ML & Embeddings
+numpy>=1.26.0
+scikit-learn>=1.4.0
+
+# Data Processing
+pandas>=2.1.0
+pyarrow>=14.0.0
+
+# LLM & Agents
+langchain>=0.3.0
+langchain-openai>=0.2.0
+langgraph>=0.2.0
+
+# HuggingFace & Fine-tuning
+torch>=2.1.0
+transformers>=4.36.0
+peft>=0.7.0
+datasets>=2.16.0
+accelerate>=0.25.0
+bitsandbytes>=0.42.0
+sentence-transformers>=2.2.0
+safetensors>=0.4.0
+
+# Evaluation
+rouge-score>=0.1.2
+bert-score>=0.3.13
+
+# Utilities
+python-dotenv>=1.0.0
+tqdm>=4.66.0
+
+# Development
+pytest>=7.4.0
+pytest-asyncio>=0.23.0
+black>=23.12.0
+ruff>=0.1.0

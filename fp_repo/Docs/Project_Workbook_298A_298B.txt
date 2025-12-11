@@ -1,0 +1,570 @@
+AI-Powered Autonomous Workforce Assistant
+CMPE 298A & 298B – Project Workbook (AWS)
+
+Version: 1.0
+NOTE: This workbook is meant to be practical and executable. It extends the
+"Scoped_Project_Plan_298A_298B.txt" with step-by-step details, datasets, tools,
+and decisions, so the team can actually implement the project.
+
+====================================================================
+0. HOW TO USE THIS WORKBOOK
+====================================================================
+
+- This document is the "playbook" for the project.
+- It answers: WHAT we are building, WHY we chose specific tools, and HOW to
+  actually do it (datasets, scripts, services, and timelines).
+- It is organized so that a new team member can onboard by reading sections 1–4
+  and then jump to the phase (298A or 298B) they are working on.
+
+If anything in the plan changes (e.g., better model discovered, dataset
+replaced), update this workbook first, then reflect changes in code.
+
+====================================================================
+1. PROJECT OVERVIEW (SHORT)
+====================================================================
+
+We are building an AI-powered assistant for modern workspaces, combining:
+- Slack-like chat
+- Zoom-like meetings (using Jitsi and stored transcripts)
+- A central AI "Brain" that understands messages, meetings, and tasks
+- An AI chatbot interface for employees
+
+Core intelligence capabilities:
+1) Extract action items from meeting transcripts and chat.
+2) Predict task priority (Low/Med/High/Urgent).
+3) Predict which tasks are likely to be overdue.
+4) Summarize meetings and channels.
+5) (298B) Use multi-agent Chain-of-Debate reasoning to improve decisions.
+
+298A focuses on: data pipelines, AWS architecture, baseline models, and a
+minimal web prototype. 298B focuses on: improved models, multi-agent reasoning,
+Jitsi-based live meetings, CoT vs CoD experiments, and publication-quality
+results.
+
+Knowledge cutoff note: Tool and model recommendations here are based on
+information available up to ~late 2024. Before finalizing choices, quickly
+check if newer versions of the same models/tools exist.
+
+====================================================================
+2. TEAM ROLES AND RESPONSIBILITIES
+====================================================================
+
+The project assumes a 4-person team. Roles can overlap, but ownership should be
+clear.
+
+Role A – Data & MLOps Engineer
+- Owns dataset acquisition, preprocessing, labeling pipelines.
+- Owns Airflow DAGs, S3 data layout, and model training pipelines.
+
+Role B – ML Researcher
+- Owns model selection, training, evaluation, and experiment tracking.
+- Leads CoT vs CoD experimental design in 298B.
+
+Role C – Backend / Cloud Engineer
+- Owns API backend (FastAPI/Node), AWS deployment (EC2/ECS, RDS, S3), auth.
+- Integrates AI Brain with the app and manages infra reliability.
+
+Role D – Frontend / Product Engineer
+- Owns React UI (chat, meetings, assistant).
+- Works with others to design UX for AI features and run usability tests.
+
+Everyone shares:
+- Literature review and writing.
+- Presentation prep and documentation.
+
+====================================================================
+3. TECH STACK DECISIONS (WITH REASONING)
+====================================================================
+
+3.1 Programming Languages
+- Backend & AI services: Python 3.11+
+  Reasoning: Python has the richest ecosystem for ML (PyTorch, Hugging Face,
+  LangChain/LangGraph, Airflow integration).
+
+- Frontend: TypeScript + React 18
+  Reasoning: Standard for modern web apps; rich ecosystem (shadcn/ui, Tailwind,
+  etc.).
+
+3.2 Web Frameworks
+- Primary API backend: FastAPI (Python)
+  Why: Async, fast, great OpenAPI docs, easy integration with Pydantic models.
+
+- AI Brain: Also FastAPI, separate service
+  Why: Clean separation between core app and AI logic, easier scaling.
+
+3.3 Frontend Libraries
+- React 18 + Vite (bundler) + TypeScript
+- UI: Tailwind CSS + shadcn/ui components
+- State management: Zustand or Redux Toolkit (Zustand is simpler)
+- Networking: axios / fetch
+- For meeting embed (298B): Jitsi IFrame API or @jitsi/react-sdk
+
+3.4 AWS Services
+- Compute: EC2 initially (easy to manage). ECS/EKS are optional later.
+- Data storage:
+  - Amazon RDS – PostgreSQL (core relational data)
+  - Amazon S3 – raw data, curated data, features, model artifacts
+- Orchestration:
+  - Apache Airflow (on EC2 or MWAA if course allows)
+- Monitoring:
+  - CloudWatch logs + metrics
+- Static frontend hosting:
+  - S3 + CloudFront or AWS Amplify
+
+Reasoning: This set is common in industry, well documented, and affordable for
+student-scale projects.
+
+3.5 Databases and Search
+- Relational: PostgreSQL 15/16 on RDS
+  - Tables: users, channels, messages, meetings, tasks, etc.
+
+- Vector search:
+  Option 1: pgvector extension in Postgres (simpler, good enough scale)
+  Option 2: Qdrant running on EC2 if you want dedicated vector DB
+
+- Full-text search:
+  Option 1: native Postgres full-text + indexes
+  Option 2: OpenSearch/Elasticsearch if fancier search is needed (298B only)
+
+Recommendation: Start with Postgres + pgvector to minimize infra.
+
+3.6 ML & LLM Tooling
+- Core ML: PyTorch + scikit-learn + XGBoost
+- LLM orchestration: LangChain and/or LangGraph
+- Experiment tracking: Weights & Biases (W&B) or MLflow
+- Multi-agent (298B): LangGraph, AutoGen, or CrewAI
+
+Reasoning: These frameworks are widely adopted and have strong community
+support. LangGraph is particularly good for complex agent workflows.
+
+3.7 LLMs and Embeddings (Open-Source First)
+
+Note: Actual "latest" models may change by 2025; below are strong open-source
+choices available by late 2024. Before implementation, confirm newer releases.
+
+- General-purpose LLMs (for summarization, reasoning, CoT/CoD):
+  - Llama 3 family (e.g., 8B/70B instruct) – via Ollama or Hugging Face.
+  - Mistral 7B / Mixtral 8x7B – efficient and strong.
+  - Qwen models (Qwen-7B/14B chat) – strong multilingual.
+
+- Smaller models for on-prem CPU/GPU:
+  - Phi-3 or similar small instruct models.
+
+- Embedding models:
+  - sentence-transformers family (e.g., all-MiniLM-L6-v2 or newer bge-small/large).
+  - Check latest on Hugging Face for best English/general-purpose embedding.
+
+- Closed-source fallback (for quality or when open-source is insufficient):
+  - OpenAI GPT-4 / 4.1 / 4o APIs (depending on what your cohort uses).
+
+Strategy:
+- Use open-source LLMs locally (Ollama or HF transformers) for day-to-day dev.
+- Reserve paid APIs for evaluation or very high-quality summaries.
+
+====================================================================
+4. DATASETS – WHERE TO GET THEM AND HOW TO USE THEM
+====================================================================
+
+The goal is to cover:
+- Meeting transcripts
+- Issues/tasks with priorities and timestamps
+- (Optional) Chat/email-like data
+
+4.1 Meeting Corpora (Transcripts)
+
+1) AMI Meeting Corpus
+- Website: Search for "AMI Meeting Corpus" (University of Edinburgh)
+- Content: Multi-party meetings with audio, transcripts, annotations.
+- Format: Transcripts in text/XML; audio in WAV.
+- License: Research use – check license page.
+
+Usage:
+- Use transcripts as base for meeting summarization and action-item extraction.
+- We likely ignore raw audio in 298A; in 298B we can use audio for Whisper tests.
+
+2) ICSI Meeting Corpus
+- Website: Search "ICSI Meeting Corpus".
+- Content: Long natural meetings with transcripts.
+- Usage: Same as AMI; provides variety.
+
+3) Synthetic Meeting Transcripts
+- Generated with LLM prompts like:
+  - "Simulate a 30-minute sprint planning meeting between 5 engineers. Provide
+     transcript with speaker names and time markers. Also output a JSON list of
+     action items with owners and due dates."
+- Reasoning: Real corpora may not have explicit action-item labels; synthetic
+  data fills that gap while we manually verify a subset.
+
+4.2 Task / Issue Datasets
+
+1) GitHub Issues
+- Source: GitHub REST or GraphQL APIs, or Kaggle dumps.
+- Fields: title, body, labels, state (open/closed), created_at, closed_at.
+- Use: Map labels (e.g., "priority: high", "P0") to normalized priority
+  categories.
+
+2) Kaggle Issue/Task Datasets
+- Search: "Jira issue dataset", "bug triage dataset", "issue priority"
+  on Kaggle.
+- Use: Additional labeled data for priority prediction and overdue risk.
+
+3) Synthetic Tasks
+- Generated from meeting transcripts:
+  - Ask LLM to derive tasks from transcripts and assign priorities and
+    deadlines.
+
+4.3 Optional Chat / Email Data
+
+- Enron Email Dataset (Kaggle and other sources)
+  - Use: For email classification experiments (optional).
+
+4.4 Data Governance
+
+- All public datasets must be:
+  - Used under their research license terms.
+  - Anonymized where needed (strip names, companies if required).
+
+====================================================================
+5. DATA PIPELINE DESIGN (PRACTICAL)
+====================================================================
+
+5.1 S3 Layout
+
+Recommended bucket layout:
+
+s3://aws-workforce-ai/
+  raw/
+    meetings/ami/...
+    meetings/icsi/...
+    issues/github/...
+    synthetic/meetings/...
+  curated/
+    meetings/...
+    issues/...
+  features/
+    action_items/...
+    task_priority/...
+    overdue_risk/...
+  models/
+    action_item_classifier/...
+    task_priority_classifier/...
+    overdue_risk_model/...
+
+5.2 Airflow DAGs
+
+Create separate DAGs for clarity:
+
+1) dag_ingest_data
+   - Task: download_ami
+   - Task: download_icsi
+   - Task: fetch_github_issues
+   - Output: new raw files in S3.
+
+2) dag_preprocess_data
+   - Task: preprocess_meetings
+   - Task: preprocess_issues
+   - Task: generate_synthetic_data (optional)
+   - Output: curated datasets in S3.
+
+3) dag_feature_engineering
+   - Task: build_action_sentence_dataset
+   - Task: build_task_priority_dataset
+   - Task: build_overdue_risk_dataset
+   - Task: load_to_warehouse
+
+4) dag_model_training (later in 298A)
+   - Task: train_action_item_model
+   - Task: train_task_priority_model
+   - Task: train_overdue_risk_model
+   - Task: push_models_to_s3
+
+Monitoring:
+- Use Airflow task logs and add sanity-check tasks (row counts, null checks).
+
+====================================================================
+6. ML PROBLEMS AND MODEL CHOICES (WITH REASONS)
+====================================================================
+
+6.1 Action Item Detection
+
+Problem: Given a sentence from a meeting transcript, classify whether it is an
+action item (and optionally extract owner/deadline).
+
+Baseline approach:
+- Preprocess:
+  - Tokenize sentences; compute TF-IDF features.
+- Models:
+  - Logistic Regression / Linear SVM (scikit-learn).
+  - Advantage: Fast, good baseline, interpretable.
+
+Improved approach (298A end / 298B):
+- Use a transformer classifier (e.g., DistilBERT, Llama-3-based classifier, or
+  a strong open-source sentence classifier).
+- Fine-tune on labeled action vs non-action sentences.
+- Owner/deadline extraction:
+  - Use sequence labeling (spaCy / transformers) or prompt-based extraction.
+
+6.2 Task Priority Prediction
+
+Problem: Given issue/task text and metadata, predict priority category.
+
+Baseline approach:
+- Features:
+  - Bag-of-words / TF-IDF on title + body.
+  - Simple metadata: presence of "urgent", "P0" etc.
+- Models:
+  - RandomForest / XGBoost classifier.
+
+Improved approach:
+- Use transformer embeddings or fine-tuned transformer classifier.
+- Possibly multi-task learning with overdue risk.
+
+6.3 Overdue Risk Prediction
+
+Problem: Predict whether a task will be completed after its due date (or within
+N days).
+
+Features:
+- Created_at, due_date.
+- Task priority.
+- Text features (length, presence of certain keywords).
+- Historical features per assignee (if available): average completion time.
+
+Models:
+- Baseline: Logistic Regression / XGBoost.
+- Evaluate with ROC/AUC, PR curves, calibration plots.
+
+6.4 Meeting Summarization (298B)
+
+Problem: Generate concise, faithful summaries of meetings.
+
+Approach:
+- Input: Transcript (possibly chunked).
+- Use RAG if needed (context retrieval).
+- Base models:
+  - Open-source LLM (e.g., Llama 3 instruct, Mistral, Qwen) with summarization
+    prompts.
+  - Compare with GPT-4 or similar for quality reference (not necessarily part of
+    final system if budget is an issue).
+
+Evaluation:
+- Automatic: ROUGE, BERTScore on synthetic data where gold summaries exist.
+- Human: Ask team to rate summaries for usefulness and faithfulness.
+
+====================================================================
+7. AI BRAIN SERVICE – DESIGN AND ENDPOINTS
+====================================================================
+
+The AI Brain is a separate FastAPI service. It exposes:
+
+Core endpoints (298A):
+- POST /summarize_meeting
+  - Input: meeting_id or raw transcript
+  - Output: structured summary (decisions, actions, open questions)
+
+- POST /detect_action_items
+  - Input: meeting_id or transcript
+  - Output: list of sentences with is_action_item flag and extracted fields
+
+- POST /predict_task_priority
+  - Input: task text + metadata
+  - Output: priority category + confidence
+
+- POST /predict_overdue_risk
+  - Input: task features
+  - Output: probability of overdue + explanation (top contributing features)
+
+- POST /assistant_query
+  - Input: user_id, natural language question
+  - Output: assistant response (uses RAG + models)
+
+CoD-related endpoints (298B):
+- POST /assistant_query_cot
+- POST /assistant_query_cod
+  - Both take same input; second uses multi-agent Chain-of-Debate.
+
+Implementation notes:
+- AI Brain connects to Postgres (for metadata), S3 (for transcripts), and
+  pgvector/Qdrant for semantic search.
+- Each endpoint logs queries and model outputs for analysis.
+
+====================================================================
+8. WEB APPLICATION – FUNCTIONAL FLOWS
+====================================================================
+
+8.1 Chat Flow (298A Minimal)
+
+- User logs in.
+- Sees list of channels and DMs.
+- Can send/receive messages in real-time.
+- Can click "Summarize channel" button:
+  - Frontend calls backend → AI Brain /assistant_query with prompt like
+    "Summarize #channel for last 7 days".
+- Optionally see suggested tasks extracted from channel discussion.
+
+8.2 Meeting Viewer Flow (298A)
+
+- User goes to Meetings page.
+- Sees list of past meetings (from DB) – each with title, date, participants.
+- Selecting a meeting shows:
+  - Transcript (possibly paginated).
+  - "Generate Summary" button → call /summarize_meeting.
+  - "Extract Action Items" button → call /detect_action_items.
+  - A list of tasks created in Task table from those action items.
+
+8.3 AI Assistant Flow
+
+- Floating chat widget or dedicated page.
+- User questions examples:
+  - "What tasks are assigned to me for this week?"
+  - "What did the team decide about API rate limits?"
+  - "Which tasks in Project X are at high risk of being late?"
+- Backend resolves user_id and calls /assistant_query with relevant context.
+
+8.4 298B Enhancements
+
+- Toggle between "CoT" and "CoD" mode for assistant.
+- Visual component to show parts of the Chain-of-Debate (e.g., who argued what).
+- Live Jitsi meeting room with side panel showing live transcript and AI notes.
+
+====================================================================
+9. 298A EXECUTION PLAN – STEP-BY-STEP
+====================================================================
+
+This complements the high-level timeline with concrete tasks.
+
+Phase 1 – Setup and Research (Weeks 1–3)
+- All: finalize project scope (already done) and read relevant papers on:
+  - Meeting summarization and action-item extraction.
+  - Issue/bug priority prediction and risk modeling.
+  - Chain-of-Thought vs Chain-of-Debate.
+- Backend/Cloud: set up AWS account, create VPC, basic EC2 and RDS instances.
+- Frontend: bootstrap React + Vite + Tailwind project.
+- Data/MLOps: set up S3 bucket and basic folder structure.
+
+Phase 2 – Data Acquisition & Preprocessing (Weeks 4–7)
+- Data/MLOps:
+  - Download AMI/ICSI transcripts to S3 raw/meetings.
+  - Fetch initial GitHub issues and store in raw/issues.
+  - Design schemas for curated datasets.
+  - Implement preprocessing scripts and run EDA notebooks.
+- ML Researcher:
+  - Help design labeling strategies for action-item sentences.
+  - Start small-scale manual annotation to verify quality.
+
+Phase 3 – Pipeline & Warehouse (Weeks 8–10)
+- Data/MLOps:
+  - Stand up Airflow (on EC2 or MWAA).
+  - Implement dag_ingest_data, dag_preprocess_data, dag_feature_engineering.
+  - Configure RDS Postgres as warehouse for feature tables.
+- Backend/Cloud:
+  - Create DB schemas and migrations.
+  - Document connection details for others.
+
+Phase 4 – Baseline Models (Weeks 11–13)
+- ML Researcher:
+  - Implement baseline models for action, priority, risk.
+  - Evaluate; log experiments to W&B or MLflow.
+- Data/MLOps:
+  - Wire model training into dag_model_training.
+- Team:
+  - Decide which models are "production ready" for AI Brain.
+
+Phase 5 – Prototype Web App Integration (Weeks 14–16)
+- Backend:
+  - Implement core REST APIs for chat, meetings, tasks.
+  - Implement AI Brain service endpoints and internal calls.
+- Frontend:
+  - Implement chat UI, meeting viewer UI, and assistant chatbox.
+- All:
+  - Manual testing, fix issues, finalize 298A demo.
+
+Deliverables for 298A:
+- Working AWS deployment (even small scale).
+- Airflow pipelines + data warehouse.
+- Baseline models integrated into AI Brain.
+- Minimal but functional web app.
+- 298A report documenting data, pipeline, models, and plan for 298B.
+
+====================================================================
+10. 298B EXECUTION PLAN – STEP-BY-STEP
+====================================================================
+
+Phase 1 – Model Improvements (Weeks 1–4)
+- ML Researcher:
+  - Improve action-item and priority models with better architectures or more
+    data.
+  - Add meeting summarization model.
+- Data/MLOps:
+  - Extend datasets (more synthetic data, better labels).
+
+Phase 2 – CoT Baseline Reasoning (Weeks 5–7)
+- Design prompts for single-agent chain-of-thought reasoning.
+- Implement /assistant_query_cot.
+- Run baseline evaluation on test sets and some held-out meetings.
+
+Phase 3 – Chain-of-Debate (Weeks 8–11)
+- Use LangGraph or similar to define graph of agents.
+- Implement agents and orchestrator.
+- Add /assistant_query_cod.
+- Log debate traces for later analysis.
+
+Phase 4 – Web App & Jitsi Integration (Weeks 8–12, parallel)
+- Frontend:
+  - Integrate Jitsi for live meetings.
+  - Build live transcript + notes sidebar.
+  - Add toggle between CoT vs CoD mode in assistant.
+- Backend:
+  - Set up streaming of transcripts to AI Brain (or batch if streaming is hard).
+
+Phase 5 – Evaluation and Reporting (Weeks 13–16)
+- Design evaluation protocol comparing CoT vs CoD:
+  - Quantitative metrics where labels exist.
+  - Human ratings for summaries and recommendations.
+- Run experiments and analyze results.
+- Write final report and prepare final demo.
+
+====================================================================
+11. RISK REGISTER (SHORT)
+====================================================================
+
+Risk: Not enough labeled data for action items.
+- Mitigation: LLM-assisted labeling + human verification of a subset.
+
+Risk: LLM costs too high.
+- Mitigation: Use open-source models locally, restrict cloud APIs.
+
+Risk: AWS complexity and infra time sink.
+- Mitigation: Start with simplest architecture (few EC2s + RDS + S3 + Airflow).
+
+Risk: Scope creep (too many features in web app).
+- Mitigation: Focus on defined flows; extras go into future work.
+
+====================================================================
+12. CHECKLISTS / DEFINITIONS OF DONE
+====================================================================
+
+Data pipeline DoD:
+- All raw datasets ingested into S3 with clear folder layout.
+- Curated and feature datasets reproducibly generated via Airflow.
+- EDA and data-quality report produced and versioned.
+
+Model DoD:
+- Code to train model from raw/curated data checked into repo.
+- Metrics reported on held-out test set; comparison vs baselines.
+- Model artifact stored in S3 and loadable by AI Brain.
+
+AI Brain DoD:
+- All planned endpoints implemented and documented.
+- Integration tests showing end-to-end flows.
+
+Web App DoD (298A):
+- User can log in, chat, view meetings, call assistant.
+
+Web App DoD (298B):
+- Jitsi-based live meeting works; AI side panel functional.
+- CoT and CoD modes available and evaluated.
+
+====================================================================
+END OF WORKBOOK
+====================================================================

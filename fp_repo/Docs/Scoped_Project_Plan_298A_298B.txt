@@ -1,0 +1,534 @@
+AI-Powered Autonomous Workforce Assistant (Slack + Zoom + Central Intelligence + AI Chatbot)
+Scoped, Realistic Project Plan for CMPE 298A & 298B (AWS)
+
+-------------------------------------------------------------------------------
+1. High-Level Vision
+-------------------------------------------------------------------------------
+
+1.1 Problem Space
+Modern teams rely on a combination of Slack-like chat, Zoom-style meetings, and task/project tools. Information is fragmented across:
+- Chat messages
+- Meeting recordings/transcripts
+- Issue trackers and task boards
+
+Employees routinely face the following problems:
+- Missing critical decisions or action items from long meetings
+- No single place to ask: "What did we decide?", "What am I behind on?", "Why is this project delayed?"
+- Difficulty prioritizing work based on true urgency and risk
+
+Our project builds an AI-first layer across these signals to:
+- Summarize chat and meetings
+- Extract tasks and assign them
+- Predict priority and risk
+- Provide a conversational AI assistant that understands the organization
+
+We keep the vision of "Slack + Zoom + Central Intelligence + AI Chatbot", but we **scope implementation** to fit a 1-year, 4-person grad project and the CMPE 298A/298B requirements.
+
+1.2 Final Vision (Beyond the Course)
+- A unified workspace where employees chat, meet, track tasks, and query an "AI Brain".
+- The AI Brain has full knowledge of messages, meetings, and tasks, but answers **privacy-aware** queries.
+- Multi-agent Chain-of-Debate (CoD) reasoning is used for high-stakes decisions (priorities, risks, bottlenecks).
+
+1.3 Course-Scoped Vision
+For CMPE 298A & 298B, we will implement a **narrow, but deep** slice of this vision:
+- A minimal Slack-like chat and meeting viewer web app.
+- Cloud-based data pipeline and data warehouse on AWS.
+- Baseline ML models for action-item extraction, task priority prediction, and overdue risk.
+- Single-agent LLM-based summarization and QA in 298A.
+- Multi-agent Chain-of-Debate reasoning and improved web app in 298B.
+
+-------------------------------------------------------------------------------
+2. Alignment with Course Requirements
+-------------------------------------------------------------------------------
+
+2.1 CMPE 298A Requirements
+
+From the 298A guidance and demo descriptions:
+- Research the state-of-the-art.
+- Find and curate datasets.
+- Implement a data pipeline framework and a data warehouse (DW) in the cloud.
+- Plan to implement and improve the state-of-the-art.
+- Build a prototype in the cloud with GitHub.
+- Document everything.
+
+**298A Demos:**
+- Demo 1: Data extraction, cleaning, preprocessing, and data quality assessment.
+- Demo 2: Data transformation and cloud-based data pipeline automation.
+- Demo 3: Proof-of-concept model development and evaluation.
+
+Our 298A deliverables will:
+- Provide a full end-to-end **data + ML pipeline on AWS** for meeting/chat/task intelligence.
+- Provide at least three baseline models:
+  - Action item detection from meeting transcripts.
+  - Task priority prediction.
+  - Overdue risk prediction.
+- Expose a minimal Slack-like + meeting viewer UI integrated with the AI Brain.
+
+2.2 CMPE 298B Requirements
+
+From the 298B slide:
+- Implement multiple (at least 4 models or 4 domains) state-of-the-art models and build complete web applications with pipeline.
+- Measure, evaluate, and compare all approaches.
+- Analyse and interpret results.
+- Publish it (report / paper / website).
+
+Our 298B deliverables will:
+- Extend the 298A models and add at least one more (e.g., meeting summarization or schedule suggestion).
+- Introduce **multi-agent Chain-of-Debate reasoning** around tasks, priorities, bottlenecks, and summaries.
+- Upgrade the prototype into a more complete web application (better chat UX, Jitsi live meetings, rich AI assistant).
+- Provide a systematic comparison of Chain-of-Thought (CoT) vs Chain-of-Debate (CoD).
+
+-------------------------------------------------------------------------------
+3. Concrete Project Scope (What We Actually Build)
+-------------------------------------------------------------------------------
+
+3.1 Functional Scope
+
+We keep the four pillars, but with controlled scope:
+
+A. Slack-like Chat (Minimal, Implemented)
+- Channels and direct messages.
+- Sending and viewing text messages.
+- Basic threads (reply to a message) – optional if time.
+- Real-time updates via WebSocket.
+- All messages stored in PostgreSQL.
+- Simple search via PostgreSQL full-text or Elasticsearch.
+
+B. Zoom-like Meetings (Viewer in 298A, Live Jitsi in 298B)
+- 298A:
+  - No live WebRTC implementation required.
+  - We work with **stored meeting transcripts** (from public corpora and synthetic data).
+  - UI allows selecting a meeting and visualizing transcript + AI summary + extracted tasks.
+- 298B:
+  - Integrate **Jitsi** for live video calls (embed Jitsi Meet).
+  - Capture audio, stream through Whisper, show live transcript and AI highlights.
+
+C. Central Intelligence (AI Brain)
+- A backend service that:
+  - Accesses chat, meetings, tasks from a unified schema.
+  - Performs retrieval-augmented generation (RAG) over workspace data.
+  - Runs ML models for action detection, priority, and risk.
+  - Enforces simplified privacy filters (e.g., channel membership, task ownership).
+
+D. AI Chatbot (Employee Assistant)
+- Single chat entry point in the web app.
+- Users can ask:
+  - "What did we decide in the last sprint review?"
+  - "What tasks are assigned to me this week?"
+  - "Which tasks are at risk of being late?"
+- The bot calls AI Brain APIs for:
+  - Summaries (LLM).
+  - Task queries (SQL + ML).
+  - Risk analysis.
+- In 298B, the bot optionally uses CoD multi-agent flow.
+
+3.2 Non-Goals (Out-of-Scope for Implementation)
+
+To keep the project realistic, we will **not** fully implement:
+- Enterprise-grade multi-tenant organizations, SSO, or complex RBAC.
+- Production WebRTC SFU infrastructure – we rely on Jitsi.
+- Massive scale KPIs (10,000+ concurrent users) – focus is functionality and correctness.
+- Full Slack/Zoom feature parity (rich file previews, app marketplace, etc.).
+
+These remain part of the long-term vision but are documented as future work.
+
+-------------------------------------------------------------------------------
+4. Data and Use Cases
+-------------------------------------------------------------------------------
+
+4.1 Core Use Cases
+
+We focus on realistic, data-driven use cases that can be modeled with public or synthetic data:
+
+- **Use Case 1: Action Items from Meetings**
+  - Input: Meeting transcript.
+  - Output: List of action items: {owner, task description, deadline (if any), priority (later)}.
+  - Benefit: Employees never miss follow-up items from long meetings.
+
+- **Use Case 2: Task Priority Prediction**
+  - Input: Task/issue title, description, metadata.
+  - Output: Priority level (Low/Medium/High/Urgent).
+  - Benefit: Helps triage large backlog and route work.
+
+- **Use Case 3: Overdue Risk Prediction**
+  - Input: Task features (age, priority, owner, project history).
+  - Output: Probability that the task will be completed late.
+  - Benefit: Early detection of bottlenecks and risk.
+
+- **Use Case 4 (298B): Meeting Summarization & CoD Analysis**
+  - Compare single-agent CoT vs multi-agent CoD summaries.
+  - Evaluate on usefulness, completeness, and truthfulness.
+
+4.2 Datasets
+
+To avoid privacy/cooperation obstacles, we use a mix of **public datasets** and **synthetic data**:
+
+- **Public Meeting Corpora**
+  - AMI Meeting Corpus (annotated meetings).
+  - ICSI Meeting Corpus.
+  - Others as available.
+  - These provide real-world multi-speaker conversations.
+
+- **Issue/Task Datasets**
+  - GitHub Issues data (via GitHub API or Kaggle dumps):
+    - Fields: title, body, labels, created_at, closed_at, etc.
+    - We map labels or other metadata to priority categories.
+  - Optional: Jira-like datasets from Kaggle (if available).
+
+- **Synthetic Data (LLM-Augmented)**
+  - Where labels are missing or incomplete (e.g., explicit action-item tags), we:
+    1. Use LLMs to generate synthetic meeting transcripts in software/IT domains.
+    2. Prompt LLMs to generate structured labels (action items, owners, deadlines).
+    3. Manually verify a subset for quality.
+  - Synthetic chat logs: we can generate Slack-like conversations with tasks and decisions.
+
+4.3 Data Challenges & Mitigations
+
+- **Label Noise:** Public datasets rarely have explicit "this sentence is an action item" labels.
+  - Mitigation: combine manual annotation (small set) with LLM-assisted labeling; use robust models and noise-tolerant training.
+
+- **Domain Mismatch:** Public corpora may not match target industries (e.g., tech vs healthcare).
+  - Mitigation: highlight in limitations; generate synthetic transcripts tailored to target domain.
+
+- **Privacy:** No real company data is used; all data is public or synthetic.
+
+-------------------------------------------------------------------------------
+5. Technical Architecture (High-Level)
+-------------------------------------------------------------------------------
+
+5.1 Overall System on AWS
+
+Layers:
+- **Client Layer**
+  - React web app (chat, meeting viewer, AI assistant).
+
+- **Application Backend**
+  - FastAPI or Node/Fastify service for:
+    - User, channel, message, task, meeting metadata APIs.
+    - Authentication (simple JWT-based auth).
+    - WebSocket server for chat updates.
+
+- **AI Brain Service**
+  - Python + FastAPI service providing:
+    - RAG-based QA over workspace data.
+    - ML inference endpoints:
+      - /predict/action_items
+      - /predict/task_priority
+      - /predict/overdue_risk
+    - LLM-based summarization.
+    - (298B) Multi-agent CoD flows.
+
+- **Data & Storage Layer**
+  - PostgreSQL (Amazon RDS) for structured data: users, channels, messages, tasks, meetings.
+  - S3 for raw and processed datasets, meeting transcripts, and model artifacts.
+  - Optional: Open-source vector DB (Qdrant) hosted on EC2 or use pgvector extension in Postgres.
+
+- **Data Pipeline & Warehouse Layer**
+  - Raw → Curated → Feature datasets in S3 / Redshift or Postgres.
+  - Orchestrated using AWS-managed Airflow (MWAA) or EC2 Airflow.
+
+- **Model Training & Batch Jobs**
+  - Training jobs executed on EC2 or AWS SageMaker (if allowed by course).
+  - Model artifacts stored in S3 and loaded by AI Brain for inference.
+
+5.2 Network and Security (Simplified)
+
+- Private VPC for application servers and databases.
+- Public ALB / API Gateway endpoint for the web and API.
+- IAM roles for services to access S3, logs, etc.
+- Simple JWT-based user authentication for the UI.
+
+-------------------------------------------------------------------------------
+6. 298A Detailed Plan (Demos 1–3)
+-------------------------------------------------------------------------------
+
+6.1 Demo 1 – Data Extraction, Cleaning, Preprocessing, Quality
+
+Goal: Build a robust data foundation for meeting/chat/task intelligence.
+
+**Steps:**
+
+1. Data Collection Scripts
+   - Implement Python scripts/notebooks to:
+     - Download/parse meeting corpora (AMI, ICSI).
+     - Fetch GitHub issues via API or load from CSV dumps.
+     - Load synthetic chat and meeting data from JSON files.
+   - Store raw data in S3 under `s3://project-bucket/raw/...`.
+
+2. Data Preprocessing
+   - Implement preprocessing in Python (Pandas / PySpark):
+     - Clean and normalize timestamps, timezones.
+     - Standardize priority labels across datasets.
+     - Remove noise and irrelevant fields.
+     - Segment meeting transcripts into sentences/utterances, preserving speaker and timestamp.
+   - Output curated datasets in `s3://project-bucket/curated/...`.
+
+3. Labeling for ML Tasks
+   - Define schemas:
+     - `action_sentence_dataset`:
+       - columns: meeting_id, sentence_id, text, speaker, is_action_item (0/1), owner (optional), deadline (optional).
+     - `task_priority_dataset`:
+       - issue_id, title, body, derived_priority, timestamps, metadata.
+     - `overdue_risk_dataset`:
+       - task_id, features, label_overdue (0/1).
+   - Use combination of rules, LLM prompts, and manual inspection to populate labels.
+
+4. Data Quality Assessment (EDA)
+   - For each dataset, compute:
+     - Class distributions.
+     - Missing value percentages.
+     - Outlier analysis (e.g., extremely long meetings, tasks with unrealistic durations).
+   - Visualize:
+     - Histograms, boxplots, correlation heatmaps.
+     - Time-based plots: number of tasks created vs completed per day.
+   - Produce a **Data Quality Report** summarizing:
+     - Biases and limitations.
+     - Potential impacts on models.
+
+6.2 Demo 2 – Data Transformation & Cloud Data Pipeline
+
+Goal: Automate data ingestion, transformation, and feature preparation in AWS.
+
+**Architecture Choice:**
+- Use Apache Airflow as the orchestration engine (MWAA or EC2-based).
+
+**Pipeline Stages:**
+
+1. Ingest
+   - DAG tasks to:
+     - Download latest meeting/issue data from external sources (or read from GitHub repo).
+     - Copy new raw files into S3 `raw` area.
+
+2. Clean & Standardize
+   - Tasks to run preprocessing scripts that:
+     - Normalize fields.
+     - Filter invalid records.
+     - Standardize labels.
+   - Output to S3 `curated` area.
+
+3. Feature Engineering
+   - Tasks to generate features:
+     - TF-IDF or embeddings for sentences and issue descriptions.
+     - Time-based features (time since creation, time to due date).
+     - Meeting-level aggregates (duration, participants, spoken-word counts).
+   - Store feature tables in S3 `features` or directly in Redshift/Postgres.
+
+4. Load to Data Warehouse
+   - Use COPY/INSERT operations to load feature tables into the warehouse database.
+   - Maintain versioned tables (e.g., `action_dataset_v1`, `task_priority_v1`).
+
+5. Monitoring & Logging
+   - Airflow + CloudWatch logs for each DAG run.
+   - Data sanity checks:
+     - Expectation checks (e.g., no negative durations, non-empty text fields).
+     - Row count comparisons vs previous runs.
+
+6.3 Demo 3 – Baseline ML Model Development
+
+Goal: Train and evaluate initial models on the prepared datasets.
+
+**Tasks:**
+
+1. Dataset Splitting
+   - For each ML task, build train/validation/test splits.
+   - Use stratified sampling where class imbalance exists.
+
+2. Baseline Models
+   - **Model 1: Action Item Detection**
+     - Input: sentence text + simple features (position in meeting, speaker role if available).
+     - Baseline: Logistic Regression / Linear SVM with TF-IDF.
+     - Stronger baseline: DistilBERT fine-tuned classifier.
+
+   - **Model 2: Task Priority Prediction**
+     - Input: issue title + body + simple metadata.
+     - Baseline: RandomForest / XGBoost with bag-of-words or TF-IDF features.
+     - Optional: DistilBERT fine-tuned for priority classes.
+
+   - **Model 3: Overdue Risk Prediction**
+     - Input: features derived from issue/task history.
+     - Baseline: GradientBoosting/XGBoost / Logistic Regression.
+
+3. Evaluation & Visualization
+   - Compute metrics: accuracy, precision, recall, F1, ROC/PR curves.
+   - Generate confusion matrices per class.
+   - Feature importance plots or SHAP for interpretable models.
+   - Document how data quality and imbalance affect performance.
+
+4. Integration with AI Brain
+   - Wrap trained models into inference services (FastAPI endpoints).
+   - Confirm latency and throughput are acceptable for prototype usage.
+
+6.4 298A Prototype UI & Cloud Deployment
+
+- Build a minimal React frontend deployed on AWS (e.g., S3 static hosting + CloudFront).
+- Backend APIs deployed on EC2 or ECS.
+- Features:
+  - Chat view with channel list, messages, and AI summary button for a channel.
+  - Meeting viewer where a user selects a meeting and:
+    - Sees transcript.
+    - Gets generated summary using single-agent LLM.
+    - Sees auto-extracted action items and created tasks.
+  - AI Assistant chatbox that:
+    - Answers "What tasks are assigned to me?" using DB queries.
+    - Answers "What did we decide in meeting X?" using LLM + transcript.
+
+-------------------------------------------------------------------------------
+7. 298B Detailed Plan (Multi-Agent CoD + Extended Web App)
+-------------------------------------------------------------------------------
+
+7.1 Additional Models / Domains
+
+To satisfy the "at least 4 models or 4 domains" requirement, 298B will include:
+
+1. Action item detection (improved, larger models and better labeling).
+2. Task priority prediction (possibly with more features and transformers).
+3. Overdue risk prediction.
+4. Meeting summarization quality improvements (LLM + RAG).
+5. Optional: schedule suggestion / bottleneck detection model if time permits.
+
+7.2 Chain-of-Thought (CoT) vs Chain-of-Debate (CoD)
+
+We will design and implement two reasoning paradigms:
+
+- **CoT (Baseline)**
+  - Single LLM agent with chain-of-thought prompting.
+  - Given transcript and task data, outputs action items, priorities, and risks.
+
+- **CoD (Proposed)**
+  - Multi-agent system where different agents play roles, e.g.:
+    - Evidence Collector Agent: retrieves relevant messages, transcripts, tasks.
+    - Action Extractor Agent: proposes candidate action items.
+    - Critic/Verifier Agent: checks evidence, removes hallucinations.
+    - Risk Analyst Agent: reviews historical patterns and predicts risk.
+    - Privacy/Safety Agent: redacts or blocks inappropriate outputs.
+    - Arbiter Agent: aggregates arguments and outputs final, scored recommendations.
+
+We will compare CoT vs CoD on:
+- Quality of action items (precision/recall measured via labels or human evaluation).
+- Accuracy of priority and risk suggestions.
+- Truthfulness and faithfulness to underlying data.
+
+7.3 298B Web Application Enhancements
+
+- Upgrade chat UI:
+  - Threading, mentions, basic search.
+  - Channel AI summary and "Explain this channel to me" feature.
+
+- Integrate **Jitsi** for live meetings:
+  - Users can start a meeting from the app.
+  - Jitsi handles video/audio.
+  - Our backend records audio or receives WebSocket transcript from Whisper.
+  - Live transcript and AI notes panel in the meeting UI.
+
+- AI Assistant modes:
+  - CoT mode: single-agent responses.
+  - CoD mode: multi-agent debate; optionally show debate logs for transparency.
+
+7.4 Evaluation and Publication
+
+- Automatic metrics:
+  - For action-item and priority tasks, evaluate CoT vs CoD on the same test sets.
+- Human study:
+  - Ask a small pool of users (classmates) to rate summaries and task lists for:
+    - Usefulness.
+    - Completeness.
+    - Clarity.
+    - Trustworthiness.
+- Publish results:
+  - Final 298B report formatted like a research paper.
+  - Include methodology, experiments, ablation studies, failure cases.
+
+-------------------------------------------------------------------------------
+8. Risks, Bottlenecks, and Mitigation
+-------------------------------------------------------------------------------
+
+8.1 Technical Risks
+
+- **Data labeling difficulty** for action items.
+  - Mitigation: LLM-assisted labeling + manual verification; start with small high-quality subsets.
+
+- **LLM cost or latency**.
+  - Mitigation: Use smaller open models locally for most flows; restrict API-based GPT-4 to evaluation and critical flows; implement caching.
+
+- **Complexity of multi-agent orchestration**.
+  - Mitigation: Start with simple 2–3 agent pipeline, then extend; use a framework like LangChain or LangGraph to manage agent interactions.
+
+- **Deployment complexity on AWS**.
+  - Mitigation: Use simplest viable architecture (EC2 + RDS + S3) before adding ECS or EKS; document infrastructure clearly.
+
+8.2 Project Risks
+
+- **Scope creep** back toward full Slack/Zoom clone.
+  - Mitigation: Keep a strict MVP list; anything beyond defined features goes into "future work" only.
+
+- **Team skill gaps (ML/Cloud/WebRTC)**.
+  - Mitigation: Assign clear ownership per area; schedule internal knowledge-sharing sessions; leverage tutorials and existing open-source examples.
+
+- **Timeline slippage**.
+  - Mitigation: 
+    - Front-load data work and pipeline basics in 298A.
+    - Reserve 298B for model improvements and UI polish.
+    - Maintain bi-weekly milestones.
+
+-------------------------------------------------------------------------------
+9. Phase-wise Timeline
+-------------------------------------------------------------------------------
+
+(Exact months can be adjusted to your academic calendar; this is a structure.)
+
+**298A (Semester 1)**
+
+- Month 1:
+  - Finalize problem statement and scope.
+  - Literature review: meeting summarization, action-item extraction, task prioritization, CoT vs CoD.
+  - Set up AWS accounts, GitHub repo, and basic project structure.
+
+- Month 2:
+  - Data collection from public corpora and issue datasets.
+  - First round of preprocessing scripts and basic EDA.
+
+- Month 3:
+  - Finalize curated datasets and labeling approach.
+  - Implement Airflow pipeline for ingest → clean → feature.
+
+- Month 4:
+  - Train baseline models (Action, Priority, Risk).
+  - Evaluate performance and generate visualizations.
+
+- Month 5:
+  - Integrate models into AI Brain API.
+  - Build minimal web UI (chat + meeting viewer + assistant).
+
+- Month 6:
+  - Stabilize cloud deployment.
+  - Prepare Demo 1–3 presentations.
+  - Write 298A report documenting data, pipeline, baseline results, and plan for 298B.
+
+**298B (Semester 2)**
+
+- Month 1–2:
+  - Improve models with better features/architectures.
+  - Implement CoT baseline reasoning flows.
+
+- Month 3–4:
+  - Design and implement CoD multi-agent workflows.
+  - Integrate Jitsi-based live meetings and live transcript.
+
+- Month 5:
+  - Conduct evaluations: automatic metrics + human study.
+  - Polish web application UI/UX.
+
+- Month 6:
+  - Finalize comparisons and ablation studies.
+  - Prepare publishable report/paper and final demo.
+
+-------------------------------------------------------------------------------
+10. Summary
+-------------------------------------------------------------------------------
+
+This scoped plan keeps the ambitious vision of a **Slack + Zoom + Central Intelligence + AI Chatbot** platform, but focuses implementation on a **realistic research project** that:
+- Aligns directly with 298A and 298B requirements and demos.
+- Emphasizes **data engineering, cloud pipelines, and ML modeling** in 298A.
+- Adds **multi-agent Chain-of-Debate reasoning and a richer web app** in 298B.
+
+The plan is complex enough for a 4-person graduate team, while being feasible within two semesters if the scope boundaries are respected and work is executed in phases as outlined above.

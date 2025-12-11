@@ -1,0 +1,57 @@
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.pytest_cache/
+htmlcov/
+.coverage*
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Node / frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.secret
+*.key
+
+# Data, models, artifacts (often large)
+
+models/
+logs/
+artifacts/
+checkpoints/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Misc build outputs
+build/
+dist/
+coverage/
+

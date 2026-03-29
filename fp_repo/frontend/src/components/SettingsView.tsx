@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { getAgentCapabilities } from '@/lib/api'
 import { 
   Slack, 
   Check, 
@@ -14,7 +15,8 @@ import {
   Settings,
   Activity,
   Cpu,
-  Server
+  Server,
+  Wrench,
 } from 'lucide-react'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -44,6 +46,17 @@ interface AppSettings {
   slack_configured?: boolean
 }
 
+interface AgentCapability {
+  key: string
+  name: string
+  description: string
+  status: string
+  channels: string[]
+  dependencies: string[]
+  model?: string
+  ready_for_frontend: boolean
+}
+
 interface OllamaModel {
   name: string
   available: boolean
@@ -61,12 +74,23 @@ export function SettingsView() {
   const [llmModel, setLlmModel] = useState<string>('')
   const [ollamaModels, setOllamaModels] = useState<OllamaModel[]>([])
   const [isCheckingOllama, setIsCheckingOllama] = useState(false)
+  const [agentCapabilities, setAgentCapabilities] = useState<AgentCapability[]>([])
 
   useEffect(() => {
     fetchStatus()
     checkApiAndLlm()
     checkOllamaModels()
+    fetchAgentCapabilities()
   }, [])
+
+  const fetchAgentCapabilities = async () => {
+    try {
+      const data = await getAgentCapabilities()
+      setAgentCapabilities(data.capabilities || [])
+    } catch (error) {
+      console.error('Failed to fetch agent capabilities:', error)
+    }
+  }
 
   const fetchStatus = async () => {
     setIsRefreshing(true)
@@ -202,7 +226,7 @@ export function SettingsView() {
           <h2 className="text-2xl font-bold">Settings</h2>
           <p className="text-muted-foreground">Configure integrations and services</p>
         </div>
-        <Button variant="outline" onClick={() => { fetchStatus(); checkApiAndLlm(); checkOllamaModels(); }} disabled={isRefreshing}>
+        <Button variant="outline" onClick={() => { fetchStatus(); checkApiAndLlm(); checkOllamaModels(); fetchAgentCapabilities(); }} disabled={isRefreshing}>
           <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
@@ -282,6 +306,45 @@ export function SettingsView() {
               </p>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Central Agent Architecture */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Wrench className="h-5 w-5" />
+            Central Agent Capabilities
+          </CardTitle>
+          <CardDescription>
+            Frontend-facing capability registry for the single central agent architecture
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {agentCapabilities.length === 0 ? (
+            <div className="text-sm text-muted-foreground">No capability metadata loaded yet.</div>
+          ) : (
+            <div className="space-y-3">
+              {agentCapabilities.map((capability) => (
+                <div key={capability.key} className="rounded-lg border p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{capability.name}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{capability.description}</p>
+                    </div>
+                    <Badge variant={capability.status === 'planned' ? 'secondary' : 'default'}>
+                      {capability.status}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    <span>Channels: {capability.channels.join(', ')}</span>
+                    {capability.model ? <span>Model: {capability.model}</span> : null}
+                    <span>Frontend ready: {capability.ready_for_frontend ? 'yes' : 'no'}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 

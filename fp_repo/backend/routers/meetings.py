@@ -151,7 +151,20 @@ async def summarize_meeting(meeting_id: str, focus_areas: list[str] | None = Non
     if not transcript:
         raise HTTPException(status_code=400, detail="Meeting has no transcript")
     
-    summary = await summarizer.summarize(transcript, focus_areas)
+    try:
+        summary = await summarizer.summarize(transcript, focus_areas)
+    except Exception as exc:
+        return {
+            "meeting_id": meeting_id,
+            "summary": None,
+            "status": "model_unavailable",
+            "provider": "ollama",
+            "message": (
+                "Meeting summarizer is not available yet. The frontend is ready, "
+                "but the summarization runtime is not configured."
+            ),
+            "error": str(exc),
+        }
     
     # Store the raw summary text from Ollama
     summary_str = str(summary)
@@ -182,7 +195,20 @@ async def extract_action_items(meeting_id: str, assignee: str | None = None):
     if not transcript:
         raise HTTPException(status_code=400, detail="Meeting has no transcript")
     
-    items = await extractor.extract(transcript, assignee)
+    try:
+        items = await extractor.extract(transcript, assignee)
+    except Exception as exc:
+        return {
+            "meeting_id": meeting_id,
+            "action_items": [],
+            "status": "model_unavailable",
+            "provider": "ollama",
+            "message": (
+                "Action-item extraction is not available yet. The frontend is ready, "
+                "but the extraction runtime is not configured."
+            ),
+            "error": str(exc),
+        }
     
     # Store the raw action items text from Ollama
     await db.save_meeting(

@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { sendChatMessage } from '@/lib/api'
 import { 
   Send, 
   Bot, 
@@ -220,18 +221,7 @@ export function ChatView() {
     setIsLoading(true)
 
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: userMessage,
-          conversation_id: convId,
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to send message')
-
-      const data: ChatResponse = await response.json()
+      const data: ChatResponse = await sendChatMessage(userMessage, convId)
 
       const assistantMsg: Message = {
         role: 'assistant',

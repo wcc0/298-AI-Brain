@@ -10,7 +10,7 @@ from backend.config import settings
 from backend.services.db_service import get_db_service
 from backend.services.llm_service import get_llm_service
 from backend.services.slack_service import get_slack_service
-from backend.routers import chat_router, meetings_router, slack_router, settings_router
+from backend.routers import agent_router, chat_router, meetings_router, slack_router, settings_router
 
 
 @asynccontextmanager
@@ -52,6 +52,7 @@ app.add_middleware(
 )
 
 # Include routers
+app.include_router(agent_router)
 app.include_router(chat_router)
 app.include_router(meetings_router)
 app.include_router(slack_router)
@@ -171,7 +172,10 @@ async def ollama_health():
     import httpx
     
     ollama_base = "http://localhost:11434"
-    models_to_check = ["gemma3n-summarizer:latest", "gemma3n-action-items:latest"]
+    models_to_check = [
+        settings.OLLAMA_SUMMARIZER_MODEL,
+        settings.OLLAMA_ACTION_ITEMS_MODEL,
+    ]
     results = []
     
     try:

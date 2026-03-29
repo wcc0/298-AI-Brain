@@ -143,6 +143,7 @@ export function MeetingView() {
   const [actionItems, setActionItems] = useState<ActionItem[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [processingNotice, setProcessingNotice] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'summary' | 'actions'>('summary')
   const [editingMeetingId, setEditingMeetingId] = useState<string | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
@@ -280,6 +281,7 @@ export function MeetingView() {
         setMeetingTranscript(rawTranscript)
         setEditedTranscript(rawTranscript)
         setIsEditingTranscript(false)
+        setProcessingNotice(null)
         
         // Load summary
         const rawSummary = data.summary
@@ -371,6 +373,7 @@ export function MeetingView() {
         const meetingId = data.meeting_id
         setSelectedMeeting(meetingId)
         setActiveTab('summary')
+        setProcessingNotice(null)
         setTranscript('')
         setTitle('')
         setProject('')
@@ -388,12 +391,20 @@ export function MeetingView() {
 
             if (summaryResp.ok) {
               const s = await summaryResp.json()
-              setSummary(typeof s.summary === 'string' ? s.summary : JSON.stringify(s.summary, null, 2))
+              if (s.status === 'model_unavailable') {
+                setProcessingNotice(s.message || 'Summarizer model is not available yet.')
+                setSummary(null)
+              } else {
+                setSummary(typeof s.summary === 'string' ? s.summary : JSON.stringify(s.summary, null, 2))
+              }
             }
 
             if (actionsResp.ok) {
               const a = await actionsResp.json()
-              if (typeof a.action_items === 'string') {
+              if (a.status === 'model_unavailable') {
+                setProcessingNotice((prev) => prev || a.message || 'Action-item model is not available yet.')
+                setActionItems([])
+              } else if (typeof a.action_items === 'string') {
                 setActionItems(parseActionItemsText(a.action_items))
               } else if (Array.isArray(a.action_items)) {
                 setActionItems(
@@ -425,6 +436,7 @@ export function MeetingView() {
   const retryProcessing = async () => {
     if (!selectedMeeting) return
     setIsProcessing(true)
+    setProcessingNotice(null)
     try {
       const [summaryResp, actionsResp] = await Promise.all([
         fetch(`/api/meetings/${selectedMeeting}/summarize`, { method: 'POST' }),
@@ -433,12 +445,20 @@ export function MeetingView() {
 
       if (summaryResp.ok) {
         const s = await summaryResp.json()
-        setSummary(typeof s.summary === 'string' ? s.summary : JSON.stringify(s.summary, null, 2))
+        if (s.status === 'model_unavailable') {
+          setProcessingNotice(s.message || 'Summarizer model is not available yet.')
+          setSummary(null)
+        } else {
+          setSummary(typeof s.summary === 'string' ? s.summary : JSON.stringify(s.summary, null, 2))
+        }
       }
 
       if (actionsResp.ok) {
         const a = await actionsResp.json()
-        if (typeof a.action_items === 'string') {
+        if (a.status === 'model_unavailable') {
+          setProcessingNotice((prev) => prev || a.message || 'Action-item model is not available yet.')
+          setActionItems([])
+        } else if (typeof a.action_items === 'string') {
           setActionItems(parseActionItemsText(a.action_items))
         } else if (Array.isArray(a.action_items)) {
           setActionItems(
@@ -899,6 +919,14 @@ export function MeetingView() {
                           <><RefreshCw className="h-4 w-4 mr-2" /> Re-analyze with AI</>
                         )}
                       </Button>
+
+                      {processingNotice && (
+                        <Card className="rounded-2xl border-amber-200 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-900">
+                          <CardContent className="pt-4">
+                            <p className="text-xs text-amber-800 dark:text-amber-200">{processingNotice}</p>
+                          </CardContent>
+                        </Card>
+                      )}
 
                       {/* Slack Share Section */}
                       <Card className="rounded-2xl">

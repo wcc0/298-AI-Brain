@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 import time
@@ -161,8 +162,21 @@ async def _incremental_sync_slack() -> dict:
                 break
             latest = last_ts
 
-    # Merge with any existing state
-    prev_state = await db.get_setting("slack_sync_state") or {}
+    # Merge with any existing state.
+    # Note: older deployments may have stored this as a JSON string instead
+    # of a dict, so we normalise here to avoid "str is not a mapping".
+    prev_raw = await db.get_setting("slack_sync_state")
+    prev_state: dict = {}
+    if isinstance(prev_raw, dict):
+        prev_state = prev_raw
+    elif isinstance(prev_raw, str):
+        try:
+            loaded = json.loads(prev_raw)
+            if isinstance(loaded, dict):
+                prev_state = loaded
+        except Exception:
+            prev_state = {}
+
     state = {
         **prev_state,
         "last_incremental_sync": datetime.utcnow().isoformat() + "Z",
